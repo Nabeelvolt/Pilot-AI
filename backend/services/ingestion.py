@@ -131,9 +131,9 @@ def ingest_document(
 
 
 def get_total_chunk_count() -> int:
-    supabase = get_supabase()
     try:
-        result = supabase.table("policy_chunks").select("chunk_id", count="exact").execute()
+        supabase = get_supabase()
+        result = supabase.table("policy_chunks").select("chunk_id", count="exact").limit(1).execute()
         return result.count or 0
     except Exception:
         return 0

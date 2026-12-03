@@ -68,7 +68,18 @@ def retrieve_chunks(
 import cohere
 import os
 
-co = cohere.Client(api_key=os.getenv("COHERE_API_KEY"))
+_cohere_client = None
+
+
+def _get_cohere_client():
+    global _cohere_client
+    api_key = (os.getenv("COHERE_API_KEY") or "").strip()
+    if not api_key:
+        return None
+    if _cohere_client is None:
+        _cohere_client = cohere.Client(api_key=api_key)
+    return _cohere_client
+
 
 def rerank_chunks(query: str, chunks: List[dict], top_n: int = 5) -> List[dict]:
     """
@@ -77,6 +88,9 @@ def rerank_chunks(query: str, chunks: List[dict], top_n: int = 5) -> List[dict]:
     """
     if not chunks:
         return chunks
+    co = _get_cohere_client()
+    if co is None:
+        return chunks[:top_n]
     docs = [c["text"] for c in chunks]
     try:
         results = co.rerank(

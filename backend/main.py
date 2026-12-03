@@ -1,4 +1,5 @@
 import logging
+import threading
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,9 +14,8 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Auto-seed on first run — must never block app startup
+
+def _background_seed():
     try:
         run_seed_if_empty()
     except Exception:
@@ -23,6 +23,12 @@ async def lifespan(app: FastAPI):
             "Startup seeding failed (continuing without seed). "
             "Check SUPABASE_URL / SUPABASE_SERVICE_KEY."
         )
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Run seed check in a daemon thread so /api/health responds immediately on Railway
+    threading.Thread(target=_background_seed, daemon=True).start()
     yield
 
 app = FastAPI(
