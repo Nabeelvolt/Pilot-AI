@@ -1,0 +1,11 @@
+[
+  {
+    "id": "G001",
+    "question": "Does a 3-storey residential development of 12 apartments in Lincoln Conservation Area require a Heritage Impact Statement?",
+    "expected_answer": "Yes — required under Policy S57 and NPPF Paragraphs 195-202",
+    "expected_citations": ["Policy S57", "NPPF Para 195"],
+    "expected_status": "REQUIRES_FURTHER_INFO",
+    "site_constraints": ["Conservation Area"],
+    "application_type": "Full Planning Permission"
+  }
+]
