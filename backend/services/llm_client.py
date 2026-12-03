@@ -52,24 +52,31 @@ def call_llm(system_prompt: str, user_prompt: str,
                 logger.warning(f"Groq error — falling back to Gemini: {e}")
 
     # ── ATTEMPT 2: Gemini (fallback — 1M context, generous free tier) ─────────
-    if gemini_model:
-        try:
-            logger.info(f"Calling Gemini [{settings.FALLBACK_LLM}]")
-            # Gemini takes a combined prompt
-            combined = f"{system_prompt}\n\n---\n\n{user_prompt}"
-            if require_json:
-                combined += "\n\nRespond ONLY with valid JSON. No markdown, no preamble, no ```json fences."
-            result = gemini_model.generate_content(combined)
-            content = result.text.strip()
-            # Strip markdown fences if Gemini adds them despite instructions
-            if content.startswith("```"):
-                lines = content.split("\n")
-                content = "\n".join(lines[1:-1] if lines[-1] == "```" else lines[1:])
-            logger.info("Gemini success")
-            return content
-        except Exception as e:
-            logger.error(f"Gemini also failed: {e}")
-            raise RuntimeError(f"Both LLM providers failed. Last error: {e}")
+    if settings.GEMINI_API_KEY:
+        candidate_models = []
+        for m in [settings.FALLBACK_LLM, "gemini-2.5-flash", "gemini-2.0-flash"]:
+            if m and m not in candidate_models:
+                candidate_models.append(m)
+        last_err = None
+        for model_name in candidate_models:
+            try:
+                logger.info(f"Calling Gemini [{model_name}]")
+                combined = f"{system_prompt}\n\n---\n\n{user_prompt}"
+                if require_json:
+                    combined += "\n\nRespond ONLY with valid JSON. No markdown, no preamble, no ```json fences."
+                model = genai.GenerativeModel(model_name)
+                result = model.generate_content(combined)
+                content = result.text.strip()
+                if content.startswith("```"):
+                    lines = content.split("\n")
+                    content = "\n".join(lines[1:-1] if lines[-1] == "```" else lines[1:])
+                logger.info(f"Gemini [{model_name}] success")
+                return content
+            except Exception as e:
+                last_err = e
+                logger.warning(f"Gemini [{model_name}] failed: {e}")
+        logger.error(f"All Gemini fallback models failed: {last_err}")
+        raise RuntimeError(f"Both LLM providers failed. Last error: {last_err}")
 
     raise RuntimeError(
         "No LLM providers configured. Add GROQ_API_KEY or GEMINI_API_KEY to your .env file."
