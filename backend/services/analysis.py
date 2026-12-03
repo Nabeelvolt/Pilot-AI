@@ -139,7 +139,7 @@ def verify_citations(response_dict: dict, retrieved_chunks: list[dict]) -> dict:
     return response_dict
 
 
-def analyse_application(request: AnalysisRequest) -> AnalysisResponse:
+def analyse_application(request: AnalysisRequest, *, persist: bool = True) -> AnalysisResponse:
     """
     Full analysis pipeline:
     1. Multi-query retrieval
@@ -219,6 +219,21 @@ Analyse this application against the policy context above and return the JSON re
 
     # ── Step 5: Save to SQLite ──────────────────────────────────────────────────
     processing_seconds = (datetime.utcnow() - started_at).total_seconds()
+    response = AnalysisResponse(
+        analysis_id=analysis_id,
+        overall_status=parsed.get("overall_status", "INSUFFICIENT_INFORMATION"),
+        overall_confidence=parsed.get("overall_confidence", 0.0),
+        summary=parsed.get("summary", ""),
+        policy_findings=parsed.get("policy_findings", []),
+        key_issues=parsed.get("key_issues", []),
+        recommended_actions=parsed.get("recommended_actions", []),
+        uncertainty_flags=parsed.get("uncertainty_flags", []),
+        retrieved_chunks=chunks,
+        processing_time_seconds=processing_seconds,
+    )
+    if not persist:
+        return response
+
     supabase = get_supabase()
     supabase.table("analyses").upsert({
         "analysis_id":               analysis_id,
@@ -267,16 +282,4 @@ Analyse this application against the policy context above and return the JSON re
     except Exception as e:
         logger.error(f"Failed to run document validation: {e}")
 
-    # ── Step 6: Return ──────────────────────────────────────────────────────────
-    return AnalysisResponse(
-        analysis_id=analysis_id,
-        overall_status=parsed.get("overall_status", "INSUFFICIENT_INFORMATION"),
-        overall_confidence=parsed.get("overall_confidence", 0.0),
-        summary=parsed.get("summary", ""),
-        policy_findings=parsed.get("policy_findings", []),
-        key_issues=parsed.get("key_issues", []),
-        recommended_actions=parsed.get("recommended_actions", []),
-        uncertainty_flags=parsed.get("uncertainty_flags", []),
-        retrieved_chunks=chunks,
-        processing_time_seconds=processing_seconds,
-    )
+    return response
